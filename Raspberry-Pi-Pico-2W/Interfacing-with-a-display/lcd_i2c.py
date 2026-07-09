@@ -10,13 +10,13 @@ class I2cLcd:
         
         # Mandatory initialization sequence for the LCD screen
         self.hal_write_init_nibble(0x30)
-        time.sleep_ms(5)
+        time.sleep(0.005) # 5ms
         self.hal_write_init_nibble(0x30)
-        time.sleep_ms(1)
+        time.sleep(0.001) # 1ms
         self.hal_write_init_nibble(0x30)
-        time.sleep_ms(1)
+        time.sleep(0.001)
         self.hal_write_init_nibble(0x20)
-        time.sleep_ms(1)
+        time.sleep(0.001)
         
         # Hardware configuration commands
         self.hal_write_command(0x28) # 4-bit mode, 2 lines, 5x8 font
@@ -28,9 +28,16 @@ class I2cLcd:
         self.hal_write_byte(nibble)
 
     def hal_write_byte(self, val):
-        self.i2c.writeto(self.i2c_addr, bytearray([val | self.backlight]))
-        self.i2c.writeto(self.i2c_addr, bytearray([val | 0x04 | self.backlight]))
-        self.i2c.writeto(self.i2c_addr, bytearray([val | self.backlight]))
+        # Request permission to use the I2C bus
+        while not self.i2c.try_lock():
+            pass
+        try:
+            self.i2c.writeto(self.i2c_addr, bytearray([val | self.backlight]))
+            self.i2c.writeto(self.i2c_addr, bytearray([val | 0x04 | self.backlight]))
+            self.i2c.writeto(self.i2c_addr, bytearray([val | self.backlight]))
+        finally:
+            # Release the I2C bus
+            self.i2c.unlock()
 
     def hal_write_command(self, cmd):
         self.hal_write_byte(cmd & 0xF0)
@@ -42,7 +49,7 @@ class I2cLcd:
 
     def clear(self):
         self.hal_write_command(0x01)
-        time.sleep_ms(2)
+        time.sleep(0.002) # 2ms
 
     def move_to(self, cursor_x, cursor_y):
         addr = cursor_x & 0x3F
